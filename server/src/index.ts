@@ -4,6 +4,11 @@ import dotenv from "dotenv";
 import morgan from "morgan";
 import cors from "cors";
 import path from "path";
+import dns from "dns";
+
+// Force IPv4 to fix Render ENETUNREACH errors with Nodemailer
+dns.setDefaultResultOrder("ipv4first");
+
 import { env } from "./config/env.config";
 import connectDB from "./config/db.config";
 import v1Routes from "./routes/v1/index";
@@ -24,7 +29,23 @@ if (env.NODE_ENV === "development") {
 const allowedOrigins = [env.FRONTEND_URL, ...env.FRONTEND_URLS];
 
 const corsOptions = {
-  origin: true, // This dynamically reflects the request origin, allowing all domains
+  origin: (
+    origin: string | undefined,
+    callback: (err: Error | null, allow?: boolean) => void,
+  ) => {
+    // Allow non-browser requests (no Origin header)
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
   methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
   credentials: true,
   allowedHeaders: ["Content-Type", "Authorization", "X-VERIFY", "x-verify"],
